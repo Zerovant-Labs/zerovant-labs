@@ -69,10 +69,10 @@ jobs:
         run: |
           set -euo pipefail
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           if [ -n "$VPS_KNOWN_HOSTS" ]; then
-            printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
             chmod 644 ~/.ssh/known_hosts
           else
             ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
@@ -80,7 +80,7 @@ jobs:
 
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes "${VPS_USER}@${VPS_HOST}" bash -s <<'REMOTE'
             set -euo pipefail
-            export PATH="/root/.nvm/versions/node/v24.16.0/bin:$PATH"
+            export PATH="$HOME/.nvm/versions/node/v24.16.0/bin:$PATH"
             cd /var/www/zerovant-labs
             git fetch origin main
             git reset --hard origin/main
