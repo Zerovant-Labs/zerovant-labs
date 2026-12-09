@@ -1,0 +1,27 @@
+node_modules
+.next
+out
+.env
+.env.*
+!.env.example
+coverage
+tsconfig.tsbuildinfo
+.DS_Store
+Thumbs.db
+*.log
+playwright-report
+test-results
+
+# Local AI/agent planning and rule artifacts
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+product.md
+.claude/
+.cursor/
+.gemini/
+.antigravity/
+.agent/
+.agents/
+*_AUDIT_PROMPT.md
+SUBMISSION_ROADMAP.md

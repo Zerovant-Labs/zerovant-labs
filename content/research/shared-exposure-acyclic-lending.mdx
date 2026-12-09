@@ -1,0 +1,24 @@
+<h2 id="double-spend">1. Cross-market allowance fragmentation</h2>
+
+Privacy-preserving undercollateralized lending faces two failure modes: exposing sensitive borrower income on a public ledger, or letting a borrower with an off-chain credit allowance replicate the full credit line simultaneously across independent stablecoin and ETH lending pools.
+
+ZekCap isolates financial evidence inside a browser Web Worker (`CreditAuthorizationV3`) while routing every borrow authorization through one shared state boundary on Stellar Soroban: `creditControllerV3`.
+
+<h2 id="acyclic">2. Acyclic market -> controller boundaries</h2>
+
+Across ZekCap V3's 21 deployed Testnet contract instances (orchestrated with Caatinga CLI), runtime control flow forms a strict directed acyclic graph:
+
+```text
+Browser Prover (proof + 18 signals)
+  -> Borrower Wallet
+    -> marketV3 (tUSDC | tEURC | tUSDT0 | tETH)
+      -> creditControllerV3 -> zkVerifierV3
+      -> lendingVault (senior Lend / junior Cover)
+      -> oracleRouter -> Reflector oracle
+```
+
+Markets invoke controller and vaults; neither controller nor vaults call back into markets. Every borrow checks prior cross-market risk at fresh Reflector oracle prices (`#69 RiskBoundExceeded`), blocks duplicate proof use (`#50 Replay`), and gates collateral discount tiers (`Sapphire 100%`, `Emerald 90%`, `Diamond 70%`) strictly on recorded on-time repayment history (`#64 TierLocked`).
+
+<h2 id="tranches">3. Dual-tranche Lend/Cover separation</h2>
+
+Each synthetic asset market is backed by a separated vault offering two risk positions: a senior `Lend` tranche and a junior first-loss `Cover` tranche absorbing initial credit shortfalls before senior liquidity is impacted. Open loans retain the snapshot policy active at origination so protocol policy upgrades never retroactively alter live loan terms.

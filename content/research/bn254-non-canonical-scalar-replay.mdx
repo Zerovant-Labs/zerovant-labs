@@ -1,0 +1,24 @@
+<h2 id="problem">1. Silent field reduction hazard</h2>
+
+Zero-knowledge verifiers operating over finite scalar fields evaluate public inputs modulo the prime subgroup order `r`. On Soroban Protocol 25 and Protocol 26 (`CAP-0074`, `CAP-0075`, `CAP-0080`), low-level primitives such as `Bn254Fr::from_bytes` and `poseidon_permutation` accept 32-byte (`U256`) buffers and silently reduce integers greater than or equal to `r` modulo `r`.
+
+When a contract stores raw 32-byte public signal bytes as a replay-protection nullifier key (`consumed_nullifiers`) while the Groth16 pairing verifier checks the reduced scalar `s mod r`, an attacker can submit two distinct raw byte buffers — `n` and `n + r` (or `n + k*r` within `2^256`) — that both validate against the exact same cryptographic proof while colliding into the same field element.
+
+> **Source Basis:** Documented in [ZekCap RESEARCH_REPORT.md](https://github.com/Zerovant-Labs/ZekCap/blob/main/docs/RESEARCH_REPORT.md) and tested live on `/security-lab` against `zkVerifierV3`.
+
+<h2 id="encoding">2. Canonical scalar boundary R_BE</h2>
+
+Across `CreditAuthorizationV3` (12,058 R1CS constraints, 18 public signals), Circom outputs, TypeScript witness codecs, and Rust Soroban contracts enforce strict canonical big-endian bounds before any arithmetic conversion occurs:
+
+```text
+BN254 scalar field order (big-endian, R_BE):
+0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001
+```
+
+Any 32-byte scalar slot where `bytes >= R_BE` is immediately rejected with contract error `#6 InvalidEncoding` prior to constructing `Bn254Fr` or writing nullifier storage keys.
+
+<h2 id="defense">3. Defense-in-depth across verifier and controller</h2>
+
+1. **Circuit domain binding:** The 18 public signals bind market ID, borrower identity, wallet owner, principal, loan duration, quote expiration, credit history version, epoch, and proof domain separator.
+2. **Verifier boundary:** `zkVerifierV3` checks strict canonical bytes before `CAP-0080` / `CAP-0074` multi-scalar accumulation (`G1Affine` 64 bytes big-endian, `G2Affine` 128 bytes with imaginary `Fp2` limb first).
+3. **Controller atomic rollback:** `creditControllerV3` enforces identical canonical scalar rules around nullifier registration; if downstream SAC collateral transfer fails, the entire Soroban transaction reverts including nullifier consumption and risk reservation.

@@ -1,0 +1,18 @@
+<h2 id="motivation">1. Why off-chain mocks diverge from runtime</h2>
+
+Conventional unit tests often simulate token transfers by adding nominal transfer amounts inside simplified token mocks. Under Solana `Token-2022`, composable program-level extensions invalidate nominal-balance assumptions, introduce deferred epoch updates, and enforce strict cross-program invocation stack guards.
+
+Rather than approximating extension math in JavaScript or high-level heuristics, TokenScope executes raw SBF ELF program binaries in-memory inside the **Mollusk SVM** harness paired with the mainnet-snapshot ELF bundled by `mollusk-svm-programs-token-2022` (`0.16.2`).
+
+<h2 id="observations">2. Runtime observations across extensions</h2>
+
+Executable integration suites in `Zerovant-Labs/tokenscope` establish the following verified runtime behaviors:
+
+- **TransferFeeConfig:** With a 2% transfer fee, sending `1,000` delivers `980` while `20` remains withheld. Protocols crediting nominal inputs fail custody/solvency invariants (`INV-ACCT-001`, `INV-SOLV-001`). Fee updates via `SetTransferFee` enforce a 2-epoch lag (`E` and `E+1` retain the old rate; `E+2` activates the new rate).
+- **CPI Guard:** Inside CPI (`stack_height > 1`), owner-signed `Transfer`, `Burn`, `CloseAccount`, and `SetAuthority` fail with errors `42–46`, while `DelegateTransfer` remains permitted.
+- **Multisig Quirks:** Client SDK builders reject threshold `M > N`, whereas the on-chain Token-2022 runtime permits creating `M > N` multisigs, permanently locking destination funds.
+- **MemoTransfer:** Transfers missing a prior SPL Memo fail (`0x24`), an empty memo string `""` satisfies the requirement, and multi-instruction failures roll back atomically via `execute_transaction_logged`.
+
+<h2 id="invariants">3. Decoded account-state invariants</h2>
+
+Instead of inspecting logs or transaction signatures alone, TokenScope decodes raw Solana account buffers after each SVM step against 13 built-in invariants (`6` core + `7 --extended`) and emits OASIS **SARIF 2.1.0** artifacts for deterministic CI verification.
